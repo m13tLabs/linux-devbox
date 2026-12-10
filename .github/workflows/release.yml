@@ -74,13 +74,15 @@ jobs:
           if [ "${{ matrix.provider }}" = virtualbox ]; then
             sudo apt-get install -y vagrant virtualbox
           else
-            sudo apt-get install -y vagrant qemu-kvm libvirt-daemon-system libvirt-dev ruby-dev build-essential
+            sudo apt-get install -y vagrant qemu-system-x86 libvirt-daemon-system libvirt-dev ruby-dev build-essential
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
             sudo usermod -aG libvirt "$USER"
             vagrant plugin install vagrant-libvirt
           fi
       - name: Build box
         run: |
-          if [ "${{ matrix.provider }}" = libvirt ]; then sudo -E su "$USER" -c "newgrp libvirt <<< 'vagrant up --provider=libvirt'"; else vagrant up --provider=${{ matrix.provider }}; fi
+          if [ "${{ matrix.provider }}" = libvirt ]; then sg libvirt -c "vagrant up --provider=libvirt"; else vagrant up --provider=${{ matrix.provider }}; fi
           vagrant package --output devbox-${{ matrix.provider }}.box
       - name: Upload box to GitHub Release
         env:
