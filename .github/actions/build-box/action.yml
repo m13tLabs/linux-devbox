@@ -15,6 +15,7 @@ runs:
       shell: bash
       env:
         PROVIDER: ${{ inputs.provider }}
+        PACKAGE: ${{ inputs.package }}
       run: |
         set -euxo pipefail
         curl -fsSL --retry 3 https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor --yes -o /usr/share/keyrings/hashicorp.gpg
@@ -40,6 +41,11 @@ runs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo usermod -aG libvirt "$USER"
           vagrant plugin install vagrant-libvirt
+          if [ "$PACKAGE" = true ]; then
+            # `vagrant package` runs virt-sysprep, which also needs a readable kernel to boot its appliance
+            sudo apt-get install -y libguestfs-tools
+            sudo chmod 0644 /boot/vmlinuz*
+          fi
         fi
 
     - name: Build box
@@ -47,6 +53,7 @@ runs:
       env:
         PROVIDER: ${{ inputs.provider }}
         PACKAGE: ${{ inputs.package }}
+        LIBGUESTFS_BACKEND: direct
       run: |
         set -euo pipefail
         cmd="vagrant up --provider=$PROVIDER"

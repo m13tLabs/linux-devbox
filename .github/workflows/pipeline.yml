@@ -41,7 +41,7 @@ jobs:
       - run: vagrant validate
       - run: ansible-lint provision/playbook.yml
 
-  # Same build as the release, without packaging/publishing, so provisioning problems show up before a release.
+  # Same build and packaging as the release, without publishing, so provisioning problems show up before a release.
   box:
     name: Build ${{ matrix.provider }} box
     runs-on: ubuntu-latest
@@ -54,6 +54,7 @@ jobs:
       - uses: ./.github/actions/build-box
         with:
           provider: ${{ matrix.provider }}
+          package: 'true' # also exercise `vagrant package`, as the release does
 
   wsl:
     name: WSL provisioning
