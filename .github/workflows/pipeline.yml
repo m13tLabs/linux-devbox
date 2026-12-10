@@ -3,7 +3,10 @@ name: CI/CD Pipeline
 on:
   push:
     branches: [develop]
-  pull_request:
+  # allow to manual run the action
+  workflow_dispatch: {}
+  pull_request: {}
+  merge_group: {}
 
 jobs:
   actionlint:
