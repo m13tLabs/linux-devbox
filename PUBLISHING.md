@@ -8,7 +8,8 @@ HCP Vagrant (Vagrant Cloud) is discontinued, so boxes are self-hosted:
 
 ## Automated
 
-[release.yml](.github/workflows/release.yml) (manual dispatch):
+[release.yml](.github/workflows/release.yml) runs on manual dispatch and weekly (Mondays 06:00 UTC, patch release,
+skipped when `develop` has no commits since the latest tag):
 
 1. Calls the shared `ansible-role-release.yml` from `m13tLabs/gh-actions-templates`
    (bump `config.json`, changelog, tag, GitHub Release).
