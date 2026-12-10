@@ -1,6 +1,8 @@
 name: Release
 
 on:
+  schedule:
+    - cron: '0 6 * * 1' # weekly, Mondays 06:00 UTC (patch release)
   workflow_dispatch:
     inputs:
       release_type:
@@ -11,11 +13,36 @@ on:
         type: string
 
 jobs:
+  # Scheduled runs only release when develop has commits since the latest tag.
+  changes:
+    name: Check for unreleased changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      release: ${{ steps.check.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+          fetch-depth: 0
+      - id: check
+        run: |
+          last=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          if [ "${{ github.event_name }}" = workflow_dispatch ] || [ -z "$last" ] || [ -n "$(git log "$last..HEAD" --oneline)" ]; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "No changes since $last, skipping release"
+          fi
+
   # Reused template: version bump (config.json), changelog, tag and GitHub Release.
   release:
+    needs: changes
+    if: needs.changes.outputs.release == 'true'
     uses: m13tLabs/gh-actions-templates/.github/workflows/ansible-role-release.yml@main
     with:
-      release_type: ${{ inputs.release_type }}
+      release_type: ${{ inputs.release_type || 'patch' }}
       custom_version: ${{ inputs.custom_version }}
       app_id: ${{ vars.CI_APP_ID }}
       draft_release: false
@@ -25,6 +52,7 @@ jobs:
   publish:
     name: Build ${{ matrix.provider }} box
     needs: release
+    if: needs.release.result == 'success'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
