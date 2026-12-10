@@ -1,4 +1,7 @@
 
+## [0.1.3](https://github.com/m13tLabs/linux-devbox/compare/v0.1.2...v0.1.3) (2026-12-10)
+
+
 ## [0.1.2](https://github.com/m13tLabs/linux-devbox/compare/v0.1.1...v0.1.2) (2026-12-10)
 
 ### Dependency Updates
