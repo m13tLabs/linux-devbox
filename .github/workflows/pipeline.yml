@@ -38,11 +38,39 @@ jobs:
       - run: vagrant validate
       - run: ansible-lint provision/playbook.yml
 
+  # Same build as the release, without packaging/publishing, so provisioning problems show up before a release.
+  box:
+    name: Build ${{ matrix.provider }} box
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [virtualbox, libvirt]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/build-box
+        with:
+          provider: ${{ matrix.provider }}
+
+  wsl:
+    name: WSL provisioning
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Vampire/setup-wsl@v6
+        with:
+          distribution: Debian-13
+          use-cache: false
+          additional-packages: ansible curl gnupg ca-certificates
+      - name: Provision
+        shell: wsl-bash {0}
+        run: ansible-playbook -i localhost, -c local provision/playbook.yml
+
   build-results:
     name: Build results
     if: always()
     runs-on: ubuntu-latest
-    needs: [actionlint, validate]
+    needs: [actionlint, validate, box, wsl]
     steps:
       - run: exit 1
         if: >-
