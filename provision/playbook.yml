@@ -18,7 +18,7 @@
 
     - name: Add Kubernetes, Helm and NodeSource keys
       ansible.builtin.shell: |
-        set -e
+        set -eo pipefail
         curl -fsSL "{{ item.url }}" | gpg --dearmor --yes -o "/etc/apt/keyrings/{{ item.name }}.gpg"
       args: {creates: "/etc/apt/keyrings/{{ item.name }}.gpg", executable: /bin/bash}
       loop:

@@ -11,12 +11,12 @@ HCP Vagrant (Vagrant Cloud) is discontinued, so boxes are self-hosted:
 [release.yml](.github/workflows/release.yml) runs on manual dispatch and weekly (Mondays 06:00 UTC, patch release,
 skipped when `develop` has no commits since the latest tag):
 
-1. Calls the shared `ansible-role-release.yml` from `m13tLabs/gh-actions-templates`
+1. Calls the shared `github-release.yml` from `m13tLabs/gh-actions-templates`
    (bump `config.json`, changelog, tag, GitHub Release).
 2. Builds the VirtualBox and libvirt boxes and uploads them to the Release.
 3. Regenerates `catalog.json` on `gh-pages` from all published releases.
 
-Needs the `CI_PRIVATE_KEY` secret and the `CI_APP_ID` / `CI_CLIENT_ID` variables of the org GitHub App.
+Needs the `CI_PRIVATE_KEY` secret and the `CI_CLIENT_ID` variable of the org GitHub App.
 Hyper-V boxes must be built manually on Windows (`vagrant package`) and attached with
 `gh release upload vX.Y.Z devbox-hyperv.box devbox-hyperv.box.sha256`; re-run the `catalog` job afterwards.
 
