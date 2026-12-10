@@ -1,0 +1,23 @@
+{
+  "name": "m13tLabs/linux-devbox",
+  "description": "Debian based developer VM",
+  "versions": [
+    {
+      "version": "0.1.5",
+      "providers": [
+        {
+          "name": "libvirt",
+          "url": "https://github.com/m13tLabs/linux-devbox/releases/download/v0.1.5/devbox-libvirt.box",
+          "checksum_type": "sha256",
+          "checksum": "7b3077bed81a82d84f71d7af7606a1253fe8df96d11903e5a072519a2407c378"
+        },
+        {
+          "name": "virtualbox",
+          "url": "https://github.com/m13tLabs/linux-devbox/releases/download/v0.1.5/devbox-virtualbox.box",
+          "checksum_type": "sha256",
+          "checksum": "7d35acac5c1b7ab724d856bb19c305992447d8990e3fcb4fb298a0d7fd0d82d2"
+        }
+      ]
+    }
+  ]
+}
