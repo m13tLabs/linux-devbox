@@ -1,4 +1,13 @@
 
+## [0.1.2](https://github.com/m13tLabs/linux-devbox/compare/v0.1.1...v0.1.2) (2026-12-10)
+
+### Dependency Updates
+
+* **deps:** Update vampire/setup-wsl action to v7 ([29cf316](https://github.com/m13tLabs/linux-devbox/commit/29cf3165a306538946465d502861dc4089364330))
+
+
+
+
 ## [0.1.1](https://github.com/m13tLabs/linux-devbox/compare/v0.1.0...v0.1.1) (2026-12-10)
 
 
