@@ -1,0 +1,55 @@
+name: Build Vagrant box
+description: Install Vagrant and a provider, run `vagrant up` and optionally `vagrant package`.
+inputs:
+  provider:
+    description: virtualbox or libvirt
+    required: true
+  package:
+    description: Also run `vagrant package` into devbox-<provider>.box
+    required: false
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: Install Vagrant and provider
+      shell: bash
+      env:
+        PROVIDER: ${{ inputs.provider }}
+      run: |
+        set -euxo pipefail
+        curl -fsSL --retry 3 https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor --yes -o /usr/share/keyrings/hashicorp.gpg
+        echo "deb [signed-by=/usr/share/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
+        sudo apt-get update
+        sudo apt-get install -y vagrant
+        if [ "$PROVIDER" = virtualbox ]; then
+          if ! command -v VBoxManage >/dev/null; then
+            sudo add-apt-repository -y multiverse
+            sudo apt-get update
+            if ! sudo apt-get install -y virtualbox; then
+              # Fallback: Oracle's repo
+              curl -fsSL --retry 3 https://www.virtualbox.org/download/oracle_vbox_2016.asc | sudo gpg --dearmor --yes -o /usr/share/keyrings/oracle-virtualbox.gpg
+              echo "deb [arch=amd64 signed-by=/usr/share/keyrings/oracle-virtualbox.gpg] https://download.virtualbox.org/virtualbox/debian $(lsb_release -cs) contrib" | sudo tee /etc/apt/sources.list.d/virtualbox.list
+              sudo apt-get update
+              sudo apt-get install -y virtualbox-7.2
+            fi
+          fi
+          VBoxManage --version
+        else
+          sudo apt-get install -y qemu-system-x86 libvirt-daemon-system libvirt-dev ruby-dev build-essential
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo usermod -aG libvirt "$USER"
+          vagrant plugin install vagrant-libvirt
+        fi
+
+    - name: Build box
+      shell: bash
+      env:
+        PROVIDER: ${{ inputs.provider }}
+        PACKAGE: ${{ inputs.package }}
+      run: |
+        set -euo pipefail
+        cmd="vagrant up --provider=$PROVIDER"
+        if [ "$PACKAGE" = true ]; then cmd="$cmd && vagrant package --output devbox-$PROVIDER.box"; fi
+        # libvirt needs the freshly added group for every vagrant call
+        if [ "$PROVIDER" = libvirt ]; then sg libvirt -c "$cmd"; else bash -c "$cmd"; fi
