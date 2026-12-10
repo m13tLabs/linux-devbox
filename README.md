@@ -2,7 +2,7 @@
 
 Small Debian based developer VM, managed with Vagrant.
 
-Included: vim, git, kubectl, helm, Java (OpenJDK 17), Node.js, Ansible.
+Included: vim, git, kubectl, helm, Java (default OpenJDK), Node.js, Ansible.
 
 ## Prebuilt box
 
