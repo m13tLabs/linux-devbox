@@ -43,9 +43,12 @@ Vagrant.configure("2") do |config|
     override.vm.box = "generic/debian12"
   end
 
+  # /vagrant sync is disabled (not available on every provider), so upload the playbook instead.
+  config.vm.provision "file", source: "provision", destination: "/tmp/devbox-provision"
   config.vm.provision "shell", path: "provision/bootstrap.sh"
   config.vm.provision "ansible_local" do |a|
-    a.playbook = "provision/playbook.yml"
+    a.provisioning_path = "/tmp/devbox-provision"
+    a.playbook = "playbook.yml"
     a.compatibility_mode = "2.0"
   end
 end

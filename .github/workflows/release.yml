@@ -107,7 +107,7 @@ jobs:
           ref: ${{ needs.release.outputs.release_sha }}
       - uses: Vampire/setup-wsl@v6
         with:
-          distribution: Debian
+          distribution: Debian-13
           use-cache: false
           additional-packages: ansible curl gnupg ca-certificates
       - name: Provision
@@ -120,8 +120,8 @@ jobs:
           VERSION: ${{ needs.release.outputs.release_version }}
         run: |
           wsl --shutdown
-          wsl --export Debian devbox-wsl.tar
-          wsl --unregister Debian
+          wsl --export Debian-13 devbox-wsl.tar
+          wsl --unregister Debian-13
           # gzip via the runner's Git for Windows
           gzip -f devbox-wsl.tar
           (Get-FileHash devbox-wsl.tar.gz -Algorithm SHA256).Hash.ToLower() | Set-Content -NoNewline devbox-wsl.tar.gz.sha256
