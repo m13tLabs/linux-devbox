@@ -4,7 +4,7 @@
   become: true
   vars:
     kube_minor: "v1.35"
-    node_major: "22"
+    node_major: "26"
     java_package: default-jdk-headless
   tasks:
     - name: Base packages
