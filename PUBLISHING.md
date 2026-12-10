@@ -12,14 +12,18 @@ HCP Vagrant (Vagrant Cloud) is discontinued, so boxes are self-hosted:
 skipped when `develop` has no commits since the latest tag):
 
 1. Calls the shared `github-release.yml` from `m13tLabs/gh-actions-templates`
-   (bump `config.json`, changelog, tag, GitHub Release).
-2. Builds the VirtualBox and libvirt boxes and uploads them to the Release.
-3. Builds a WSL2 rootfs (`devbox-wsl.tar.gz`) on a Windows runner and uploads it to the Release.
+   (bump `config.json`, changelog, GitHub Release as a **draft**).
+2. Builds the VirtualBox and libvirt boxes and a WSL2 rootfs (`devbox-wsl.tar.gz`, Windows runner) and uploads
+   them to the draft.
+3. Only when all builds succeeded, publishes the release (this creates the `vX.Y.Z` tag).
 4. Regenerates `catalog.json` on `gh-pages` from all published releases.
+
+If a build fails, the release stays a draft and no tag or catalog entry is created. The version bump and changelog
+commits stay on `develop`; delete the draft and re-run.
 
 Needs the `CI_PRIVATE_KEY` secret and the `CI_CLIENT_ID` variable of the org GitHub App.
 The WSL rootfs is not part of the Vagrant catalog. Hyper-V boxes must be built manually on Windows (`vagrant package`) and attached with
-`gh release upload vX.Y.Z devbox-hyperv.box devbox-hyperv.box.sha256`; re-run the `catalog` job afterwards.
+`.github/scripts/upload-asset.sh vX.Y.Z devbox-hyperv.box devbox-hyperv.box.sha256` (with `GH_TOKEN` and `GITHUB_REPOSITORY` set); re-run the `catalog` job afterwards.
 
 ## Manual
 

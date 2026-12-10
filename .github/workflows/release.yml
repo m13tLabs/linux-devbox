@@ -45,6 +45,8 @@ jobs:
       release_type: ${{ inputs.release_type || 'patch' }}
       custom_version: ${{ inputs.custom_version }}
       client_id: ${{ vars.CI_CLIENT_ID }}
+      # Draft until every artifact is published; the `finalize` job then publishes it (and creates the tag).
+      draft_release: true
     secrets: inherit
 
   # Additional step: build boxes and attach them to the GitHub Release (HCP Vagrant is EOL).
@@ -76,7 +78,7 @@ jobs:
         run: |
           box=devbox-${{ matrix.provider }}.box
           sha256sum "$box" | cut -d' ' -f1 > "$box.sha256"
-          gh release upload "v${{ steps.v.outputs.version }}" "$box" "$box.sha256" --clobber
+          .github/scripts/upload-asset.sh "v${{ steps.v.outputs.version }}" "$box" "$box.sha256"
 
   # WSL2 has no Vagrant box: provision a Debian WSL distro with the same playbook and export its rootfs
   # for `wsl --import`.
@@ -111,12 +113,29 @@ jobs:
           # gzip via the runner's Git for Windows
           gzip -f devbox-wsl.tar
           (Get-FileHash devbox-wsl.tar.gz -Algorithm SHA256).Hash.ToLower() | Set-Content -NoNewline devbox-wsl.tar.gz.sha256
-          gh release upload "v$env:VERSION" devbox-wsl.tar.gz devbox-wsl.tar.gz.sha256 --clobber
+          bash .github/scripts/upload-asset.sh "v$env:VERSION" devbox-wsl.tar.gz devbox-wsl.tar.gz.sha256
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  # Publish the draft release only when every artifact was built and uploaded.
+  finalize:
+    name: Publish release
+    needs: [release, publish, wsl]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Publish draft release
+        run: |
+          tag="v${{ needs.release.outputs.release_version }}"
+          id=$(gh api "repos/${{ github.repository }}/releases" --paginate -q ".[] | select(.tag_name == \"$tag\") | .id" | head -n1)
+          gh api -X PATCH "repos/${{ github.repository }}/releases/$id" -F draft=false -f target_commitish="${{ needs.release.outputs.release_sha }}"
 
   # Regenerate the Vagrant catalog (metadata JSON) served from GitHub Pages (gh-pages branch).
   catalog:
     name: Update catalog
-    needs: publish
+    needs: finalize
     runs-on: ubuntu-latest
     permissions:
       contents: write
