@@ -36,16 +36,15 @@ jobs:
             echo "No changes since $last, skipping release"
           fi
 
-  # Reused template: version bump (config.json), changelog, tag and GitHub Release.
+  # Shared template: version bump (config.json), changelog, tag and GitHub Release.
   release:
     needs: changes
     if: needs.changes.outputs.release == 'true'
-    uses: m13tLabs/gh-actions-templates/.github/workflows/ansible-role-release.yml@main
+    uses: m13tLabs/gh-actions-templates/.github/workflows/github-release.yml@main
     with:
       release_type: ${{ inputs.release_type || 'patch' }}
       custom_version: ${{ inputs.custom_version }}
-      app_id: ${{ vars.CI_APP_ID }}
-      draft_release: false
+      client_id: ${{ vars.CI_CLIENT_ID }}
     secrets: inherit
 
   # Additional step: build boxes and attach them to the GitHub Release (HCP Vagrant is EOL).
@@ -63,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: develop
+          ref: ${{ needs.release.outputs.release_sha }}
       - name: Read released version
         id: v
         run: echo "version=$(jq -r .version config.json)" >> "$GITHUB_OUTPUT"
