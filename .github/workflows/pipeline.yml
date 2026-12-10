@@ -57,7 +57,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: Vampire/setup-wsl@v6
+      - uses: Vampire/setup-wsl@v7.2.0
         with:
           distribution: Debian-13
           use-cache: false
