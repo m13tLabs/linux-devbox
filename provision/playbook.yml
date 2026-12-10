@@ -1,0 +1,43 @@
+---
+- name: Provision devbox
+  hosts: all
+  become: true
+  vars:
+    kube_minor: "v1.31"
+    node_major: "22"
+    java_package: openjdk-17-jdk-headless
+  tasks:
+    - name: Base packages
+      ansible.builtin.apt:
+        name: [vim, git, curl, gnupg, ca-certificates, apt-transport-https, unzip, jq, bash-completion, "{{ java_package }}"]
+        state: present
+        update_cache: true
+
+    - name: Ensure keyrings dir
+      ansible.builtin.file: {path: /etc/apt/keyrings, state: directory, mode: "0755"}
+
+    - name: Add Kubernetes, Helm and NodeSource keys
+      ansible.builtin.shell: |
+        set -e
+        curl -fsSL "{{ item.url }}" | gpg --dearmor --yes -o "/etc/apt/keyrings/{{ item.name }}.gpg"
+      args: {creates: "/etc/apt/keyrings/{{ item.name }}.gpg", executable: /bin/bash}
+      loop:
+        - {name: kubernetes, url: "https://pkgs.k8s.io/core:/stable:/{{ kube_minor }}/deb/Release.key"}
+        - {name: helm, url: "https://baltocdn.com/helm/signing.asc"}
+        - {name: nodesource, url: "https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key"}
+
+    - name: Add apt repositories
+      ansible.builtin.apt_repository:
+        repo: "{{ item.repo }}"
+        filename: "{{ item.name }}"
+        state: present
+      loop:
+        - {name: kubernetes, repo: "deb [signed-by=/etc/apt/keyrings/kubernetes.gpg] https://pkgs.k8s.io/core:/stable:/{{ kube_minor }}/deb/ /"}
+        - {name: helm, repo: "deb [signed-by=/etc/apt/keyrings/helm.gpg] https://baltocdn.com/helm/stable/debian/ all main"}
+        - {name: nodesource, repo: "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_{{ node_major }}.x nodistro main"}
+
+    - name: Install kubectl, helm, nodejs
+      ansible.builtin.apt:
+        name: [kubectl, helm, nodejs]
+        state: present
+        update_cache: true

@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_type:
+        type: choice
+        default: patch
+        options: [patch, minor, major, custom]
+      custom_version:
+        type: string
+
+jobs:
+  # Reused template: version bump (config.json), changelog, tag and GitHub Release.
+  release:
+    uses: m13tLabs/gh-actions-templates/.github/workflows/ansible-role-release.yml@main
+    with:
+      release_type: ${{ inputs.release_type }}
+      custom_version: ${{ inputs.custom_version }}
+      app_id: ${{ vars.CI_APP_ID }}
+      draft_release: false
+    secrets: inherit
+
+  # Additional step: build boxes and attach them to the GitHub Release (HCP Vagrant is EOL).
+  publish:
+    name: Build ${{ matrix.provider }} box
+    needs: release
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [virtualbox, libvirt]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+      - name: Read released version
+        id: v
+        run: echo "version=$(jq -r .version config.json)" >> "$GITHUB_OUTPUT"
+      - name: Install Vagrant and provider
+        run: |
+          wget -qO- https://apt.releases.hashicorp.com/gpg | sudo gpg --dearmor -o /usr/share/keyrings/hashicorp.gpg
+          echo "deb [signed-by=/usr/share/keyrings/hashicorp.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/hashicorp.list
+          sudo apt-get update
+          if [ "${{ matrix.provider }}" = virtualbox ]; then
+            sudo apt-get install -y vagrant virtualbox
+          else
+            sudo apt-get install -y vagrant qemu-kvm libvirt-daemon-system libvirt-dev ruby-dev build-essential
+            sudo usermod -aG libvirt "$USER"
+            vagrant plugin install vagrant-libvirt
+          fi
+      - name: Build box
+        run: |
+          if [ "${{ matrix.provider }}" = libvirt ]; then sudo -E su "$USER" -c "newgrp libvirt <<< 'vagrant up --provider=libvirt'"; else vagrant up --provider=${{ matrix.provider }}; fi
+          vagrant package --output devbox-${{ matrix.provider }}.box
+      - name: Upload box to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          box=devbox-${{ matrix.provider }}.box
+          sha256sum "$box" | cut -d' ' -f1 > "$box.sha256"
+          gh release upload "v${{ steps.v.outputs.version }}" "$box" "$box.sha256" --clobber
+
+  # Regenerate the Vagrant catalog (metadata JSON) served from GitHub Pages (gh-pages branch).
+  catalog:
+    name: Update catalog
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+      - name: Generate catalog.json
+        run: |
+          base="https://github.com/${{ github.repository }}/releases/download"
+          : > versions.ndjson
+          for tag in $(gh release list --json tagName,isDraft -q '.[] | select(.isDraft|not) | .tagName'); do
+            rm -rf dl && mkdir dl
+            gh release download "$tag" --pattern '*.box.sha256' --dir dl 2>/dev/null || continue
+            for f in dl/*.sha256; do
+              box=$(basename "${f%.sha256}"); provider=${box#devbox-}; provider=${provider%.box}
+              jq -n --arg v "${tag#v}" --arg p "$provider" --arg u "$base/$tag/$box" --arg c "$(cat "$f")" \
+                '{version:$v, provider:{name:$p, url:$u, checksum_type:"sha256", checksum:$c}}' >> versions.ndjson
+            done
+          done
+          jq -s '{name:"m13tLabs/linux-devbox", description:"Debian based developer VM",
+            versions: (group_by(.version) | map({version:.[0].version, providers:map(.provider)}))}' versions.ndjson > catalog.json
+          rm -rf dl versions.ndjson
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add catalog.json
+          git diff --cached --quiet || git commit -m "chore: Update catalog"
+          git push origin gh-pages
