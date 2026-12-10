@@ -92,6 +92,41 @@ jobs:
           sha256sum "$box" | cut -d' ' -f1 > "$box.sha256"
           gh release upload "v${{ steps.v.outputs.version }}" "$box" "$box.sha256" --clobber
 
+  # WSL2 has no Vagrant box: provision a Debian WSL distro with the same playbook and export its rootfs
+  # for `wsl --import`.
+  wsl:
+    name: Build WSL rootfs
+    needs: release
+    if: needs.release.result == 'success'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release.outputs.release_sha }}
+      - uses: Vampire/setup-wsl@v6
+        with:
+          distribution: Debian
+          use-cache: false
+          additional-packages: ansible curl gnupg ca-certificates
+      - name: Provision
+        shell: wsl-bash {0}
+        run: ansible-playbook -i localhost, -c local provision/playbook.yml
+      - name: Export rootfs and upload to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.release_version }}
+        run: |
+          wsl --shutdown
+          wsl --export Debian devbox-wsl.tar
+          wsl --unregister Debian
+          # gzip via the runner's Git for Windows
+          gzip -f devbox-wsl.tar
+          (Get-FileHash devbox-wsl.tar.gz -Algorithm SHA256).Hash.ToLower() | Set-Content -NoNewline devbox-wsl.tar.gz.sha256
+          gh release upload "v$env:VERSION" devbox-wsl.tar.gz devbox-wsl.tar.gz.sha256 --clobber
+
   # Regenerate the Vagrant catalog (metadata JSON) served from GitHub Pages (gh-pages branch).
   catalog:
     name: Update catalog

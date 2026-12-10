@@ -15,6 +15,15 @@ vagrant up
 
 Update with `vagrant box outdated` / `vagrant box update`.
 
+### WSL2
+
+Each release also has a `devbox-wsl.tar.gz` rootfs (no Vagrant needed):
+
+```powershell
+wsl --import linux-devbox C:\WSL\linux-devbox devbox-wsl.tar.gz
+wsl -d linux-devbox
+```
+
 ## Build from source
 
 ```sh
